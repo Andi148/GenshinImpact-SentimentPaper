@@ -33,7 +33,7 @@ from preprocess_comments import (
 )
 
 st.set_page_config(
-    page_title="ABSA Genshin Impact 7.3 — Demo & Evaluasi",
+    page_title="ABSA Genshin Impact Livestream 7.1 - 7.3 — Demo & Evaluasi",
     page_icon="✨",
     layout="wide",
 )
