@@ -172,7 +172,7 @@ def render_sentiment_badge(aspect: str, sentiment: str, score_text: str, matched
 def main() -> None:
     st.title("Simulasi Aspect-Based Sentiment Analysis (ABSA)")
     st.caption(
-        "Studi Kasus: Kolom Komentar YouTube Genshin Impact Version 7.3 Special Program "
+        "Studi Kasus: Kolom Komentar YouTube Genshin Impact Version 7.1 - 7.3 Special Program "
         "| Pipeline TF-IDF + Machine Learning Lokal"
     )
 
