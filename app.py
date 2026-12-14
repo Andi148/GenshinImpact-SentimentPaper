@@ -11,6 +11,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from sklearn.compose import ColumnTransformer
 import streamlit as st
 
 from aspect_dict import ASPECT_ORDER, extract_comment_aspects
@@ -33,7 +34,7 @@ from preprocess_comments import (
 )
 
 st.set_page_config(
-    page_title="ABSA Genshin Impact Livestream 7.1 - 7.3 — Demo & Evaluasi",
+    page_title="ABSA Genshin Impact 7.3 — Demo & Evaluasi",
     page_icon="✨",
     layout="wide",
 )
@@ -110,11 +111,24 @@ def predict_aspect_sentiment(
     model: Any,
     vectorizer: Any,
     aspect: str,
-    final_text: str,
+    prep: dict[str, Any],
+    metadata: dict[str, Any] | None = None,
 ) -> tuple[str, float, str, dict[str, float]]:
     """Predict sentiment label and confidence/decision score for one (comment, aspect) pair."""
-    feature_text = f"{aspect} {final_text}".strip()
-    X_vec = vectorizer.transform([feature_text])
+    meta = metadata or {}
+    if isinstance(vectorizer, ColumnTransformer) or hasattr(vectorizer, "transformers_"):
+        text_col = meta.get("text_column")
+        if not text_col and hasattr(vectorizer, "feature_names_in_"):
+            text_candidates = [c for c in vectorizer.feature_names_in_ if c != "aspect_category"]
+            text_col = text_candidates[0] if text_candidates else "normalized_text"
+        text_col = text_col or "normalized_text"
+        input_df = pd.DataFrame(
+            [{text_col: prep.get(text_col, prep["final_text"]), "aspect_category": aspect}]
+        )
+        X_vec = vectorizer.transform(input_df)
+    else:
+        feature_text = f"{aspect} {prep['final_text']}".strip()
+        X_vec = vectorizer.transform([feature_text])
     pred_id = int(model.predict(X_vec)[0])
     pred_label = ID_TO_LABEL.get(pred_id, str(pred_id))
 
@@ -172,7 +186,7 @@ def render_sentiment_badge(aspect: str, sentiment: str, score_text: str, matched
 def main() -> None:
     st.title("Simulasi Aspect-Based Sentiment Analysis (ABSA)")
     st.caption(
-        "Studi Kasus: Kolom Komentar YouTube Genshin Impact Version 7.1 - 7.3 Special Program "
+        "Studi Kasus: Kolom Komentar YouTube Genshin Impact Version 7.3 Special Program "
         "| Pipeline TF-IDF + Machine Learning Lokal"
     )
 
@@ -261,7 +275,7 @@ def main() -> None:
                 st.markdown("#### Hasil Prediksi ABSA")
                 for asp_name, matched_kws in target_aspects:
                     pred_label, _, score_text, class_scores = predict_aspect_sentiment(
-                        model, vectorizer, asp_name, prep["final_text"]
+                        model, vectorizer, asp_name, prep, metadata
                     )
                     render_sentiment_badge(asp_name, pred_label, score_text, matched_kws)
 
@@ -341,7 +355,7 @@ def main() -> None:
 
                     for asp_name, kws in targets:
                         pred_label, conf, _, _ = predict_aspect_sentiment(
-                            model, vectorizer, asp_name, prep["final_text"]
+                            model, vectorizer, asp_name, prep, metadata
                         )
                         output_rows.append({
                             "raw_text": raw_txt,
@@ -412,7 +426,8 @@ def main() -> None:
 
         st.markdown("#### Visualisasi Evaluasi Model (300 DPI)")
         eval_figures = [
-            ("Perbandingan Performa 4 Model", FIGURES_DIR / "model_comparison.png"),
+            ("Perbandingan Baseline vs. Model Hasil Optimasi", FIGURES_DIR / "optimization_comparison.png"),
+            ("Perbandingan Performa Model", FIGURES_DIR / "model_comparison.png"),
             ("Confusion Matrix 2 Model Terbaik", FIGURES_DIR / "confusion_matrix_comparison.png"),
             ("Performa F1-Score per Kategori Aspek", FIGURES_DIR / "per_aspect_performance.png"),
         ]
@@ -420,8 +435,6 @@ def main() -> None:
             if fig_path.exists():
                 st.markdown(f"**{title}** (`{fig_path.name}`)")
                 st.image(str(fig_path), use_container_width=True)
-            else:
-                st.warning(f"Gambar belum ditemukan: `{fig_path}`")
 
         eda_figures = [
             ("Data Filtering Funnel", FIGURES_DIR / "01_data_funnel.png"),
